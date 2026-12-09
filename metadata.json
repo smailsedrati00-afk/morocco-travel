@@ -1,0 +1,6 @@
+{
+  "name": "MOROCCO TRAVEL",
+  "description": "Discover Morocco. Experience the Extraordinary. Explore all 12 Moroccan regions, cities, historical monuments, Sahara dunes, Atlas Mountains, experiences, gastronomy, accommodations, and interactive travel planning.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
