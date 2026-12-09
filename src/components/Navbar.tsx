@@ -61,11 +61,6 @@ export const Navbar: React.FC = () => {
           className="flex items-center gap-2.5 whitespace-nowrap shrink-0 group"
           aria-label="MOROCCO TRAVEL Home"
         >
-          <span className="w-8 h-8 rounded-lg bg-[#FF7900] flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
-            <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
-              <polygon points="12,2 14.9,8.6 22,9.3 16.6,14 18.2,21 12,17.3 5.8,21 7.4,14 2,9.3 9.1,8.6" />
-            </svg>
-          </span>
           <span className="text-base sm:text-lg font-bold tracking-tight text-[#171412] dark:text-white">
             MOROCCO <span className="text-[#FF7900]">TRAVEL</span>
           </span>
