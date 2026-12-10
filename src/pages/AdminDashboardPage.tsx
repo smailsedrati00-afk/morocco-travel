@@ -62,6 +62,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [formCategory, setFormCategory] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formImage, setFormImage] = useState('');
+  const [imageError, setImageError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!formImage && siteImages.marrakech) {
@@ -77,17 +78,35 @@ export const AdminDashboardPage: React.FC = () => {
     setFormCategory('');
     setFormDescription('');
     setFormImage(siteImages.marrakech || '');
+    setImageError(null);
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
+    input.value = '';
+
+    if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
+      setImageError('Choose a JPEG, PNG, GIF, or WebP image.');
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setImageError('Images must be smaller than 10 MB.');
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setFormImage(reader.result);
+        setImageError(null);
+      } else {
+        setImageError('Could not read this image file.');
       }
     };
+    reader.onerror = () => setImageError('Could not read this image file.');
     reader.readAsDataURL(file);
   };
 
@@ -510,14 +529,18 @@ export const AdminDashboardPage: React.FC = () => {
               <input
                 type="text"
                 value={formImage}
-                onChange={(e) => setFormImage(e.target.value)}
+                onChange={(e) => {
+                  setFormImage(e.target.value);
+                  setImageError(null);
+                }}
                 placeholder="https://..."
                 className="w-full px-3.5 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#0B0B0B] border border-black/10 dark:border-white/15 text-xs"
               />
+              {imageError && <p className="text-xs text-red-500" role="alert">{imageError}</p>}
               <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dashed border-[#FF7900]/50 text-xs font-semibold text-[#FF7900] cursor-pointer">
                 <Upload className="w-3.5 h-3.5" />
                 <span>Upload Image from Device</span>
-                <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleImageUpload} className="hidden" />
               </label>
             </div>
           </div>

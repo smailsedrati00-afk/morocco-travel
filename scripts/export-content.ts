@@ -10,10 +10,10 @@ import { MONUMENTS_DATA } from '../src/data/monuments';
 import { NATURE_DATA } from '../src/data/nature';
 import { PACKAGES_DATA } from '../src/data/packages';
 import { REGIONS_DATA } from '../src/data/regions';
+import { localizeImageReferences, localizeImageUrl } from '../src/utils/imageAssets';
 
 const outputPath = resolve(process.cwd(), 'morocco-travel-api/database/seeders/content.json');
-const content = {
-  collections: {
+const collections = localizeImageReferences({
     regions: REGIONS_DATA,
     cities: CITIES_DATA,
     monuments: MONUMENTS_DATA,
@@ -23,8 +23,12 @@ const content = {
     hotels: HOTELS_DATA,
     packages: PACKAGES_DATA,
     blogArticles: BLOG_DATA,
-  },
-  siteImages: MOROCCO_IMAGES,
+});
+const content = {
+  collections,
+  siteImages: Object.fromEntries(
+    Object.entries(MOROCCO_IMAGES).map(([key, src]) => [key, localizeImageUrl(src)])
+  ),
 };
 
 mkdirSync(dirname(outputPath), { recursive: true });

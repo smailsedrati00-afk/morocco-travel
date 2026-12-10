@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Compass } from 'lucide-react';
+import { resolveImageUrl } from '../utils/urls';
 
 interface MoroccanImageProps {
   src: string;
@@ -54,7 +55,7 @@ export const MoroccanImage: React.FC<MoroccanImageProps> = ({
         />
       )}
       <img
-        src={src}
+        src={resolveImageUrl(src)}
         alt={alt}
         loading="lazy"
         referrerPolicy="no-referrer"

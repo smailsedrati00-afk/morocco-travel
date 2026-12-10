@@ -6,7 +6,9 @@ use App\Models\ContentItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class ContentController extends Controller
 {
@@ -70,6 +72,12 @@ class ContentController extends Controller
             }
         }
 
+        $data['collections'] = $this->normalizeImageValues($data['collections']);
+        $data['siteImages'] = array_map(
+            fn (string $src): string => $this->normalizeImageValue($src),
+            $data['siteImages']
+        );
+
         DB::transaction(function () use ($data): void {
             foreach (self::COLLECTIONS as $collection) {
                 $items = $data['collections'][$collection];
@@ -115,5 +123,94 @@ class ContentController extends Controller
         });
 
         return $this->index();
+    }
+
+    private function normalizeImageValues(mixed $value, bool $imageContext = false): mixed
+    {
+        if (is_string($value)) {
+            return $imageContext ? $this->normalizeImageValue($value) : $value;
+        }
+
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        foreach ($value as $key => $nestedValue) {
+            $nestedImageContext = $imageContext || in_array($key, ['image', 'gallery'], true);
+            $value[$key] = $this->normalizeImageValues($nestedValue, $nestedImageContext);
+        }
+
+        return $value;
+    }
+
+    private function normalizeImageValue(string $src): string
+    {
+        $src = $this->removeLocalhostFromImageUrl($src);
+
+        return str_starts_with($src, 'data:image/')
+            ? $this->storeInlineImage($src)
+            : $src;
+    }
+
+    private function removeLocalhostFromImageUrl(string $src): string
+    {
+        if (! preg_match('/^https?:\/\//i', $src)) {
+            return $src;
+        }
+
+        $parts = parse_url($src);
+        $host = strtolower(trim($parts['host'] ?? '', '[]'));
+        if (! in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
+            return $src;
+        }
+
+        return ($parts['path'] ?? '/')
+            .(isset($parts['query']) ? '?'.$parts['query'] : '')
+            .(isset($parts['fragment']) ? '#'.$parts['fragment'] : '');
+    }
+
+    private function storeInlineImage(string $src): string
+    {
+        if (strlen($src) > 14 * 1024 * 1024
+            || ! preg_match('/^data:(image\/(?:jpeg|png|gif|webp));base64,([A-Za-z0-9+\/=\r\n]+)$/D', $src, $matches)) {
+            throw ValidationException::withMessages([
+                'images' => ['Images must be valid JPEG, PNG, GIF, or WebP files smaller than 10 MB.'],
+            ]);
+        }
+
+        $contents = base64_decode(str_replace(["\r", "\n"], '', $matches[2]), true);
+        if ($contents === false || strlen($contents) > 10 * 1024 * 1024) {
+            throw ValidationException::withMessages([
+                'images' => ['Images must be valid JPEG, PNG, GIF, or WebP files smaller than 10 MB.'],
+            ]);
+        }
+
+        $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->buffer($contents);
+        if ($mimeType !== $matches[1]) {
+            throw ValidationException::withMessages([
+                'images' => ['The image content does not match its declared file type.'],
+            ]);
+        }
+
+        $extension = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+        ][$mimeType] ?? null;
+
+        if ($extension === null) {
+            throw ValidationException::withMessages([
+                'images' => ['Only JPEG, PNG, GIF, and WebP images are supported.'],
+            ]);
+        }
+
+        $path = 'content-images/'.hash('sha256', $contents).'.'.$extension;
+        $disk = Storage::disk('public');
+        if (! $disk->exists($path) && ! $disk->put($path, $contents)) {
+            throw new RuntimeException('Unable to store uploaded content image.');
+        }
+
+        return '/storage/'.$path;
     }
 }

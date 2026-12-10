@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ContentItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ContentApiTest extends TestCase
@@ -82,5 +83,40 @@ class ContentApiTest extends TestCase
             'collections' => $collections,
             'siteImages' => [],
         ])->assertUnprocessable();
+    }
+
+    public function test_content_update_stores_inline_images_and_removes_localhost_from_image_paths(): void
+    {
+        Storage::fake('public');
+
+        $collections = array_fill_keys([
+            'regions',
+            'cities',
+            'monuments',
+            'natureSites',
+            'experiences',
+            'gastronomy',
+            'hotels',
+            'packages',
+            'blogArticles',
+        ], []);
+        $collections['cities'] = [[
+            'id' => 'chefchaouen',
+            'image' => 'http://127.0.0.1:8000/images/chefchaouen.jpg',
+        ]];
+        $transparentPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r3sAAAAASUVORK5CYII=';
+
+        $response = $this->putJson('/api/content', [
+            'collections' => $collections,
+            'siteImages' => ['heroSahara' => $transparentPng],
+        ])->assertOk()
+            ->assertJsonPath('collections.cities.0.image', '/images/chefchaouen.jpg');
+
+        $storedImagePath = $response->json('siteImages.heroSahara');
+        $this->assertMatchesRegularExpression(
+            '#^/storage/content-images/[a-f0-9]{64}\.png$#',
+            $storedImagePath
+        );
+        Storage::disk('public')->assertExists(substr($storedImagePath, strlen('/storage/')));
     }
 }

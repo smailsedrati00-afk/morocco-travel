@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   BlogArticle,
   BookingRequest,
@@ -15,6 +15,7 @@ import {
   TravelPackage,
 } from '../types';
 import { TRANSLATIONS, TranslationSchema } from '../data/translations';
+import { localizeImageReferences, localizeImageUrl } from '../utils/imageAssets';
 
 export interface ContactSubmission {
   id: string;
@@ -151,8 +152,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [blogArticles, setBlogArticles] = useState<BlogArticle[]>([]);
   const [siteImages, setSiteImages] = useState<Record<string, string>>({});
   const [contentError, setContentError] = useState<string | null>(null);
-  const [contentLoaded, setContentLoaded] = useState(false);
-  const hasSyncedInitialContent = useRef(false);
 
   const [favorites, setFavorites] = useState<string[]>(() =>
     loadStorage<string[]>('mt_favorites', ['city:marrakech', 'city:chefchaouen', 'monument:ait-ben-haddou'])
@@ -171,30 +170,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const loadContent = async () => {
       try {
-        const response = await fetch('/api/content');
+        const response = await fetch('/content.json');
         if (!response.ok) {
-          throw new Error(`Content API returned HTTP ${response.status}`);
+          throw new Error(`Static content returned HTTP ${response.status}`);
         }
 
         const content = (await response.json()) as ApiContentResponse;
         if (!active) return;
 
-        setRegions(content.collections.regions);
-        setCities(content.collections.cities);
-        setMonuments(content.collections.monuments);
-        setNatureSites(content.collections.natureSites);
-        setExperiences(content.collections.experiences);
-        setGastronomy(content.collections.gastronomy);
-        setHotels(content.collections.hotels);
-        setPackages(content.collections.packages);
-        setBlogArticles(content.collections.blogArticles);
-        setSiteImages(content.siteImages);
+        const collections = localizeImageReferences(content.collections);
+        const images = Object.fromEntries(
+          Object.entries(content.siteImages).map(([key, src]) => [key, localizeImageUrl(src)])
+        );
+
+        setRegions(collections.regions);
+        setCities(collections.cities);
+        setMonuments(collections.monuments);
+        setNatureSites(collections.natureSites);
+        setExperiences(collections.experiences);
+        setGastronomy(collections.gastronomy);
+        setHotels(collections.hotels);
+        setPackages(collections.packages);
+        setBlogArticles(collections.blogArticles);
+        setSiteImages(images);
         setContentError(null);
-        setContentLoaded(true);
       } catch (error) {
         if (!active) return;
-        console.error('Failed to load Morocco Travel content from the API.', error);
-        setContentError('Could not load site content. Start Laravel and check the MySQL connection.');
+        console.error('Failed to load Morocco Travel content from public/content.json.', error);
+        setContentError('Could not load site content. Check that public/content.json is deployed.');
       }
     };
 
@@ -222,64 +225,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     root.lang = language;
     root.dir = language === 'ar' ? 'rtl' : 'ltr';
   }, [language]);
-
-  useEffect(() => {
-    if (!contentLoaded) return;
-    if (!hasSyncedInitialContent.current) {
-      hasSyncedInitialContent.current = true;
-      return;
-    }
-
-    const controller = new AbortController();
-    const timeout = window.setTimeout(async () => {
-      try {
-        const response = await fetch('/api/content', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            collections: {
-              regions,
-              cities,
-              monuments,
-              natureSites,
-              experiences,
-              gastronomy,
-              hotels,
-              packages,
-              blogArticles,
-            },
-            siteImages,
-          }),
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          throw new Error(`Content API returned HTTP ${response.status}`);
-        }
-        setContentError(null);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        console.error('Failed to save Morocco Travel content to the API.', error);
-        setContentError('Could not save content changes to the database.');
-      }
-    }, 250);
-
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [
-    contentLoaded,
-    regions,
-    cities,
-    monuments,
-    natureSites,
-    experiences,
-    gastronomy,
-    hotels,
-    packages,
-    blogArticles,
-    siteImages,
-  ]);
 
   useEffect(() => localStorage.setItem('mt_favorites', JSON.stringify(favorites)), [favorites]);
   useEffect(() => localStorage.setItem('mt_users', JSON.stringify(demoUsers)), [demoUsers]);

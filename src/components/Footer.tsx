@@ -110,6 +110,7 @@ export const Footer: React.FC = () => {
 
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5C544D] dark:text-[#BDBDBD]">
           <p>{t.footer.rights}</p>
+          <a href="/image-credits.html" className="hover:text-[#FF7900] transition-colors">Photo credits</a>
           <p className="flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5 text-[#FF7900]" />
             <span>Kingdom of Morocco · Tanger to Dakhla</span>
